@@ -6,22 +6,12 @@ set -euo pipefail
 
 infile=${1:-'inputs/11.full'}
 
-# Determine topological order
-order=$(awk '{
-  src = substr($1, 1, length($1)-1);
-  for (i = 2; i <= NF; i++) {
-    print src, $i;
-  }
-}' "$infile" \
-| tsort \
-| paste -sd':' )
-
-# Part 1: Count paths from 'you' to 'out'
-awk -v order_str="$order" '
+function count_paths() {
+  awk -v order_str="$1" -v start="$2" -v end="$3" '
 BEGIN {
   split(order_str, order, ":");
   n = length(order);
-  paths["you"] = 1;
+  paths[start] = 1;
 }
 {
   split($0, parts, ": ");
@@ -38,6 +28,36 @@ END {
       paths[nbr] += p;
     }
   }
-  print "Part 1:", paths["out"];
+  print paths[end];
 }
 ' "$infile"
+}
+
+# Determine topological order
+order=$(awk '{
+  src = substr($1, 1, length($1)-1);
+  for (i = 2; i <= NF; i++) {
+    print src, $i;
+  }
+}' "$infile" \
+| tsort \
+| paste -sd':' )
+
+# Part 1: Count paths from 'you' to 'out'
+echo -n "Part 1: "
+count_paths "$order" you out
+
+# Part 2: count paths from (svr -> dac -> fft -> out) or (svr -> fft -> dac -> out)
+if [[ $order =~ (svr:.*:dac):(.*:fft)(:.*:out) ]]; then
+  c1=$(count_paths "${BASH_REMATCH[1]}" svr dac)
+  c2=$(count_paths "dac:${BASH_REMATCH[2]}" dac fft)
+  c3=$(count_paths "fft:${BASH_REMATCH[3]}" fft out)
+elif [[ $order =~ (svr:.*:fft):(.*:dac)(:.*:out) ]]; then
+  c1=$(count_paths "${BASH_REMATCH[1]}" svr fft)
+  c2=$(count_paths "fft:${BASH_REMATCH[2]}" fft dac)
+  c3=$(count_paths "dac:${BASH_REMATCH[3]}" dac out)
+else
+  echo "No valid path found for Part 2"
+fi
+
+echo "Part 2: $((c1 * c2 * c3))"
