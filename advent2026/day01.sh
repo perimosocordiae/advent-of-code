@@ -6,6 +6,7 @@ set -euo pipefail
 
 infile=${1:-'inputs/01.full'}
 
+# shellcheck disable=SC2016
 awk_prog='
 BEGIN { p = 1 }
 { p = p * $2 }
